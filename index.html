@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JPMorganChase Corporate Challenge Frankfurt 2026 — Run Replay</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --navy:#08152e; --navy2:#0e2147; --navy3:#15305f;
+    --ink:#eaf1ff; --muted:#8aa0c6; --line:rgba(150,180,230,.16);
+    --accent:#22c7ff; --gold:#ffcf4d; --good:#39e0a3; --route:#1f4fb0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--navy);color:var(--ink);font-family:"Archivo",system-ui,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0}
+  #map{position:absolute;inset:0;background:#cfe3f3}
+  .maplibregl-ctrl-attrib{font:500 10px/1.4 "Archivo Narrow",sans-serif}
+  a{color:var(--accent)}
+
+  #topbar{position:absolute;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;gap:18px;padding:12px 18px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(8,21,46,.96),rgba(8,21,46,.7) 70%,rgba(8,21,46,0))}
+  #topbar>*{pointer-events:auto}
+  .brand .k{font:800 12px/1 "Archivo";letter-spacing:.22em;color:var(--gold);text-transform:uppercase}
+  .brand .t{font-family:"Anton";font-size:30px;letter-spacing:.5px;margin-top:3px;text-transform:uppercase;line-height:1}
+  .brand .t span{color:var(--accent)}
+  .brand .s{font:600 11px/1 "Archivo";letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin-top:5px}
+  .stats{margin-left:auto;display:flex;gap:12px;align-items:stretch}
+  .clock{min-width:150px;text-align:right;background:rgba(14,33,71,.85);border:1px solid var(--line);border-radius:14px;padding:8px 16px;backdrop-filter:blur(6px)}
+  .clock .lbl{font:700 10px/1 "Archivo";letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+  .clock .val{font-family:"Anton";font-size:34px;letter-spacing:1px;font-variant-numeric:tabular-nums;line-height:1.05}
+  .clock .sub{font:600 11px/1 "Archivo";color:var(--muted);margin-top:2px}
+
+  .panel{position:absolute;z-index:1000;width:280px;max-height:calc(100% - 240px);background:rgba(11,26,56,.92);border:1px solid var(--line);
+    border-radius:16px;backdrop-filter:blur(10px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  #side{top:100px;left:18px}
+  .panel h3{margin:0;padding:13px 16px 11px;font-family:"Anton";font-size:18px;letter-spacing:.5px;text-transform:uppercase;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .panel h3 small{font:700 10px/1 "Archivo";letter-spacing:.12em;color:var(--muted);margin-left:auto;text-transform:none}
+  #board{flex:1 1 auto;min-height:0;overflow-y:auto;padding:6px}
+  .row{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:8px;padding:7px 8px;border-radius:10px}
+  .row+.row{margin-top:2px}
+  .row:nth-child(odd){background:rgba(255,255,255,.025)}
+  .row .pos{font-family:"Anton";font-size:15px;color:var(--muted);text-align:center}
+  .row.lead1 .pos{color:var(--gold)} .row.lead2 .pos{color:#dfe7f5} .row.lead3 .pos{color:#e0a06a}
+  .row .nm{font:600 13px/1.15 "Archivo";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .nm .tag{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .row .tm{font:700 12px/1 "Archivo Narrow";font-variant-numeric:tabular-nums;color:var(--muted)}
+  .row.done .tm{color:var(--good)} .row.done .tm::after{content:" ✓"}
+
+  #controls{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:1000;width:min(720px,calc(100% - 36px));
+    background:rgba(11,26,56,.94);border:1px solid var(--line);border-radius:18px;padding:12px 16px 14px;backdrop-filter:blur(10px);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .scrub{display:flex;align-items:center;gap:12px}
+  .scrub input[type=range]{flex:1}
+  .scrub .t{font:700 12px/1 "Archivo Narrow";font-variant-numeric:tabular-nums;color:var(--muted);min-width:46px}
+  .ctlrow{display:flex;align-items:center;gap:10px;margin-top:11px;flex-wrap:wrap}
+  button{font-family:"Archivo";font-weight:700;color:var(--ink);background:var(--navy3);border:1px solid var(--line);border-radius:11px;padding:9px 14px;cursor:pointer;transition:.15s}
+  button:hover{background:#1c3e75;border-color:rgba(150,180,230,.3)}
+  button.primary{background:var(--accent);border-color:transparent;color:#021726}
+  button.primary:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .play{width:50px;height:46px;font-size:16px;display:grid;place-items:center}
+  .seg{display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+  .seg button{border:0;border-radius:0;background:transparent;padding:9px 11px;font-size:12px;color:var(--muted)}
+  .seg button.on{background:var(--navy3);color:var(--ink)}
+  .spd{display:flex;align-items:center;gap:8px;margin-left:auto;color:var(--muted);font:600 12px/1 "Archivo"}
+  .spd input{width:110px}
+  .pill{font:700 11px/1 "Archivo";display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  #status{font:600 11px/1.3 "Archivo";color:var(--muted);max-width:160px}
+  #status.ok{color:var(--good)} #status.err{color:#ff9a6a}
+
+  input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:5px;background:linear-gradient(90deg,#ff5a36,#22c7ff);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--navy);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--navy);cursor:pointer}
+  #spd{background:var(--navy3);border:1px solid var(--line);height:6px}
+  #spd::-webkit-slider-thumb{background:var(--accent);border-color:var(--navy);width:15px;height:15px}
+  #spd::-moz-range-thumb{background:var(--accent);border-color:var(--navy)}
+  .spd label{font:800 10px/1 "Archivo";letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  #spdv{font:800 12px/1 "Archivo Narrow";color:var(--accent);min-width:34px;text-align:right}
+
+  .runner .dot{position:absolute;left:0;top:0;width:13px;height:13px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 5px rgba(0,0,0,.4);transform:translate(-50%,-50%)}
+  .runner.fin .dot{box-shadow:0 0 0 2px var(--good),0 0 14px var(--good)}
+  .runner .nm{position:absolute;left:9px;top:-9px;white-space:nowrap;font:700 11px/1 "Archivo Narrow";color:#0b1f38;background:rgba(255,255,255,.92);padding:2px 6px;border-radius:6px;border-left:3px solid var(--c);box-shadow:0 2px 6px rgba(0,0,0,.25);display:none}
+  .runner.show .nm{display:block}
+  .runner{transition:opacity .45s ease, transform .45s ease}
+  .runner.gone{opacity:0;transform:translateY(11px) scale(.45);pointer-events:none}
+  .empty{padding:20px 14px;color:var(--muted);font:600 12px/1.6 "Archivo";text-align:center}
+  .row.new{animation:pop .7s ease}
+  @keyframes pop{0%{background:rgba(57,224,163,.4)}100%{background:transparent}}
+  .mk{font-family:"Anton";font-size:12px;letter-spacing:.5px;color:#fff;padding:4px 10px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45);text-transform:uppercase;transform:translate(-50%,-50%)}
+  .mk.gate{background:var(--navy3);border:1px solid rgba(255,255,255,.3)}
+  .mk.fin{background:#0b1f38;border:2px solid var(--gold)}
+
+  body.view .cfg{display:none !important}
+
+  /* ---------- wizard ---------- */
+  #wiz{position:absolute;inset:0;z-index:4000;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(120% 120% at 70% 0%,#0e2147 0%,#06101f 70%);overflow:auto;padding:24px}
+  #wiz.on{display:flex}
+  .wcard{width:min(620px,100%);background:rgba(13,28,60,.9);border:1px solid var(--line);border-radius:22px;
+    padding:26px 30px 30px;box-shadow:0 40px 100px rgba(0,0,0,.6)}
+  .wbrand{font:800 11px/1 "Archivo";letter-spacing:.22em;color:var(--gold);text-transform:uppercase}
+  .wcard h1{font-family:"Anton";font-size:34px;line-height:1.02;margin:8px 0 4px;text-transform:uppercase}
+  .wcard h1 span{color:var(--accent)}
+  .wstep{margin-top:14px}
+  .wstep[hidden]{display:none}
+  .wcard p{color:#cdd9f0;font-size:14px;line-height:1.6;margin:10px 0}
+  .wcard .mut{color:var(--muted);font-size:12.5px}
+  .wcard ol{color:#cdd9f0;font-size:13.5px;line-height:1.7;padding-left:20px;margin:10px 0}
+  .wcard code{background:var(--navy);padding:2px 7px;border-radius:6px;color:var(--gold);font-size:12.5px}
+  .wcard a{font-weight:700}
+  .wrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .wcard input[type=text],.wcard input[readonly]{flex:1;min-width:160px;background:var(--navy);border:1px solid var(--line);border-radius:11px;color:var(--ink);padding:12px 13px;font:700 15px "Archivo Narrow"}
+  .wcard textarea{width:100%;min-height:150px;resize:vertical;background:var(--navy);color:var(--ink);border:1px solid var(--line);border-radius:13px;padding:13px;font:500 12.5px/1.5 ui-monospace,monospace;margin-top:8px}
+  .msg{font:600 12.5px/1.4 "Archivo";color:#ff9a6a}
+  .step-dots{display:flex;gap:6px;margin-top:18px}
+  .step-dots i{width:26px;height:4px;border-radius:3px;background:var(--navy3)}
+  .step-dots i.on{background:var(--accent)}
+  .wlist{max-height:280px;overflow-y:auto;margin-top:12px;border:1px solid var(--line);border-radius:13px;padding:6px;background:rgba(8,21,46,.5)}
+  .srow{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:10px;padding:7px 9px;border-radius:10px}
+  .srow:nth-child(odd){background:rgba(255,255,255,.03)}
+  .srow .sw{width:11px;height:11px;border-radius:50%}
+  .srow .snm{font:600 13px/1.15 "Archivo";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srow .tt{font:700 11px/1 "Archivo Narrow";color:var(--muted);margin-right:4px}
+  .gate{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .gate button{border:0;background:transparent;color:var(--muted);font:700 10.5px/1 "Archivo";padding:7px 9px;cursor:pointer}
+  .gate button.on{background:var(--navy3);color:var(--ink)}
+
+  /* collapsible finishers list (tap the header) */
+  .panel h3{cursor:pointer;user-select:none}
+  .panel h3::after{content:'▾';color:var(--muted);margin-left:8px;transition:transform .2s}
+  #side.collapsed h3::after{transform:rotate(-90deg)}
+  #side.collapsed{max-height:none;height:auto}
+  #side.collapsed #board{display:none}
+
+  /* ---------- mobile / small screens ---------- */
+  @media (max-width:640px){
+    #topbar{padding:8px 8px 6px;gap:8px}
+    .brand{display:none}
+    .stats{margin-left:0;width:100%;gap:8px}                /* stats 50 / 50 across the top */
+    .clock{flex:1;min-width:0;text-align:center;padding:6px 8px;border-radius:11px}
+    .clock .val{font-size:21px}
+    .clock .lbl{font-size:8px;letter-spacing:.1em}
+    .clock .sub{font-size:8px}
+    #side{top:74px;left:8px;right:8px;width:auto;height:25vh;max-height:25vh}  /* gap below stats; 25vh */
+    .panel h3{font-size:15px;padding:9px 12px 8px}
+    #board{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;align-content:start}  /* two columns */
+    #board .row+.row{margin-top:0}
+    #board .row{padding:5px 7px}
+    #board .empty{grid-column:1 / -1}
+    #controls{left:8px;right:8px;transform:none;width:auto;bottom:8px;padding:10px 12px 12px}
+    .ctlrow{gap:8px;margin-top:9px}
+    .spd{margin-left:0;width:100%;justify-content:flex-start}
+    .spd input{flex:1;width:auto;max-width:170px}
+    .play{width:46px;height:44px}
+    #status{max-width:none;flex-basis:100%}
+    .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none} /* pinch to zoom/rotate */
+    .wcard{padding:20px 18px 22px;border-radius:18px}
+    .wcard h1{font-size:24px}
+    #wiz{padding:12px}
+    .wlist{max-height:42vh}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+
+  <div id="topbar">
+    <div class="brand">
+      <div class="k">JPMorganChase Corporate Challenge</div>
+      <div class="t">Frankfurt <span>2026</span> · Run Replay</div>
+      <div class="s" id="subtitle">3 Jun 2026 · Opernplatz · 5.6 km</div>
+    </div>
+    <div class="stats">
+      <div class="clock">
+        <div class="lbl">Team distance</div>
+        <div class="val" id="teamkm">0,0</div>
+        <div class="sub">km on course</div>
+      </div>
+      <div class="clock">
+        <div class="lbl">Race time</div>
+        <div class="val" id="clock">00:00</div>
+        <div class="sub" id="finished">0 of 0 finished</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="side" class="panel">
+    <h3>Finishers <small id="sideMeta"></small></h3>
+    <div id="board"></div>
+  </div>
+
+  <div id="controls">
+    <div class="scrub">
+      <span class="t" id="tcur">00:00</span>
+      <input id="scrub" type="range" min="0" max="1000" value="0" step="1">
+      <span class="t" id="tmax">00:00</span>
+    </div>
+    <div class="ctlrow">
+      <button class="play primary" id="play" title="Play / pause">▶</button>
+      <button id="restart" title="Restart">⟲</button>
+      <div class="seg" id="labels" title="Name labels">
+        <button data-l="all" class="on">All names</button>
+        <button data-l="none">Hide</button>
+      </div>
+      <button id="reopen" class="cfg" title="Load / edit data">⚙ Setup</button>
+      <span id="status"></span>
+      <div class="spd"><label>Speed</label><input id="spd" type="range" min="5" max="240" step="5" value="80"><span id="spdv">×80</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== WIZARD ===================== -->
+<div id="wiz" class="cfg">
+  <div class="wcard">
+    <div class="wbrand">JPMorganChase CC · Frankfurt 2026</div>
+    <h1 id="wtitle">Animate your <span>team's</span> run</h1>
+
+    <!-- step 1 -->
+    <div class="wstep" data-step="1">
+      <p>Let's build an animated replay of your company's runners. First, your <b>company ID</b>.</p>
+      <p class="mut">It's the number in your leaderboard link, right after <code>/company/</code> — for example<br>
+        <code>leaderboard.jpmorgancc.com/leaderboard/2026/company/<b>32453</b></code></p>
+      <div class="wrow">
+        <input id="wcid" type="text" inputmode="numeric" placeholder="Enter company ID, e.g. 32453">
+        <button class="primary" id="wnext">Continue →</button>
+      </div>
+      <div class="step-dots"><i class="on"></i><i></i><i></i></div>
+    </div>
+
+    <!-- step 2 -->
+    <div class="wstep" data-step="2" hidden>
+      <p>Now grab the results for <b id="wcname">your company</b>. Your browser can't fetch them automatically (the timing server blocks that), so we do it in two clicks:</p>
+      <ol>
+        <li><a id="jsonLink" target="_blank" rel="noopener"><b>① Open your results ↗</b></a><br>
+          <span class="mut">A plain page of text (JSON) opens in a new tab. It can take <b>10–20 seconds</b> to appear — that is normal, just wait for it. If asked, choose "view raw".</span></li>
+        <li><b>② Select everything</b> on that page (<code>Ctrl/Cmd&nbsp;+&nbsp;A</code>), <b>copy</b>, return here, and paste it below.</li>
+      </ol>
+      <textarea id="jsonIn" placeholder="Paste the entire results page here…"></textarea>
+      <div class="wrow">
+        <button id="wback">← Back</button>
+        <button class="primary" id="useJson">Load results →</button>
+        <span class="msg" id="pasteMsg"></span>
+      </div>
+      <div class="step-dots"><i class="on"></i><i class="on"></i><i></i></div>
+    </div>
+
+    <!-- step 3 -->
+    <div class="wstep" data-step="3" hidden>
+      <p><b id="wcount">0</b> runners loaded for <b id="wcname2"></b>. Send each to a start gate — <b>West</b> or <b>Ost</b> — so they fan out at the gun.</p>
+      <div id="wsetupList" class="wlist"></div>
+      <div class="wrow">
+        <button id="wback2">← Back</button>
+        <button class="primary" id="wcreate">Create shareable link →</button>
+      </div>
+      <div id="wshareWrap" hidden>
+        <p style="margin-top:16px">Done! This link contains the whole animation — the data is packed into the address (no names shown in plain text). Host this file on GitHub Pages and share the link with anyone:</p>
+        <div class="wrow">
+          <input id="shareUrl" readonly>
+          <button class="primary" id="copyShare">Copy</button>
+        </div>
+        <div class="wrow"><button class="primary" id="wwatch">Watch the run ▶</button></div>
+      </div>
+      <div class="step-dots"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   COURSE — one route ("Strecke"), traced from the official map.
+   West / Ost are two start GATES; each runner is assigned to one.
+   ============================================================ */
+// Two real road-snapped routes from gpx.studio, both ending at the Goal
+const ROUTE_W=[[50.114951,8.672773],[50.115185,8.673008],[50.115294,8.673133],[50.115376,8.673250],[50.115468,8.673407],[50.115610,8.673719],[50.115654,8.673843],[50.115734,8.674127],[50.116230,8.676158],[50.116691,8.678000],[50.116881,8.678657],[50.117003,8.679136],[50.117013,8.679136],[50.117396,8.679153],[50.117586,8.679091],[50.117795,8.678990],[50.117835,8.678970],[50.118012,8.678876],[50.118298,8.678779],[50.118391,8.678714],[50.118930,8.678338],[50.119227,8.678124],[50.119517,8.677937],[50.119626,8.677853],[50.119723,8.677764],[50.119838,8.677620],[50.119935,8.677441],[50.120080,8.677028],[50.120214,8.676698],[50.120328,8.676473],[50.120470,8.676255],[50.120699,8.675929],[50.120706,8.675904],[50.120699,8.675929],[50.120803,8.675821],[50.120844,8.675779],[50.120997,8.675702],[50.121064,8.675674],[50.121222,8.675648],[50.121700,8.675672],[50.122190,8.675714],[50.122333,8.675722],[50.122848,8.675677],[50.122977,8.675657],[50.123160,8.675618],[50.123312,8.675572],[50.123475,8.675539],[50.123529,8.675528],[50.123676,8.675455],[50.124028,8.675281],[50.124563,8.675062],[50.125093,8.674850],[50.125718,8.674606],[50.125848,8.674516],[50.125977,8.674427],[50.126169,8.674245],[50.126578,8.673859],[50.126684,8.673758],[50.126718,8.673724],[50.126864,8.673581],[50.127067,8.673425],[50.127214,8.673323],[50.127579,8.673131],[50.127833,8.673009],[50.127977,8.672947],[50.128046,8.672918],[50.128040,8.672920],[50.127900,8.672635],[50.127809,8.672487],[50.127565,8.672162],[50.127338,8.671896],[50.127140,8.671665],[50.127089,8.671611],[50.127024,8.671544],[50.126944,8.671469],[50.126818,8.671364],[50.126648,8.671227],[50.126574,8.671166],[50.126221,8.670972],[50.125908,8.670809],[50.124843,8.670274],[50.124529,8.670120],[50.124405,8.670060],[50.124359,8.670049],[50.124212,8.670016],[50.123778,8.669919],[50.123616,8.669892],[50.123534,8.669879],[50.123470,8.669892],[50.123146,8.669977],[50.122987,8.670021],[50.122607,8.670127],[50.122158,8.670249],[50.121713,8.670368],[50.121441,8.670438],[50.121105,8.670520],[50.120821,8.670588],[50.120448,8.670666],[50.119860,8.670772],[50.119535,8.670820],[50.119141,8.670875],[50.118897,8.670909],[50.118677,8.670928],[50.117947,8.670979],[50.117632,8.671000],[50.117417,8.671015],[50.117293,8.671024],[50.117125,8.670966],[50.116934,8.670917],[50.116892,8.670907],[50.116723,8.670918],[50.116393,8.670915],[50.115995,8.670893],[50.115732,8.670875],[50.115685,8.670871],[50.115652,8.670869],[50.115618,8.670866],[50.115605,8.670866],[50.115601,8.670865],[50.115563,8.670805],[50.115449,8.670705],[50.115421,8.670825],[50.115418,8.670838],[50.115379,8.670824],[50.115226,8.670765],[50.115090,8.670706],[50.114853,8.670574],[50.114788,8.670536],[50.114725,8.670478],[50.114426,8.670135],[50.114296,8.669990],[50.114124,8.669746],[50.113819,8.669319],[50.113473,8.668801],[50.113193,8.668367],[50.112970,8.668048],[50.112288,8.667086],[50.111966,8.666643],[50.111800,8.666357],[50.111726,8.666201],[50.111582,8.665838],[50.111419,8.665427],[50.111127,8.664685],[50.110761,8.663747],[50.110663,8.663496],[50.110579,8.663252],[50.110214,8.662326],[50.109913,8.661528],[50.109910,8.661520],[50.109766,8.661026],[50.109735,8.660819],[50.109726,8.660686],[50.109735,8.660492],[50.109772,8.660247],[50.109810,8.660160],[50.110249,8.659162],[50.110397,8.658825],[50.110497,8.658639],[50.110783,8.658150],[50.111319,8.657235],[50.111842,8.656348],[50.112168,8.655795],[50.112421,8.655334],[50.112640,8.654948],[50.112741,8.654775],[50.112994,8.654336],[50.113224,8.653932],[50.113362,8.653726],[50.113586,8.653426],[50.113844,8.653148],[50.114067,8.652951],[50.114212,8.652871],[50.114486,8.652716],[50.114698,8.652621],[50.114977,8.652532],[50.115299,8.652486],[50.115401,8.652489],[50.115485,8.652492],[50.115604,8.652496],[50.115699,8.652505],[50.116039,8.652580],[50.116395,8.652735],[50.116591,8.652824],[50.116705,8.652871],[50.116738,8.652885],[50.116844,8.652931],[50.116988,8.652996],[50.117260,8.653117],[50.117538,8.653241],[50.117632,8.653269],[50.117966,8.653365],[50.118451,8.653513],[50.118728,8.653631],[50.119096,8.653797]];   // Start West — Hochstraße
+const ROUTE_E=[[50.114294,8.676570],[50.115054,8.676771],[50.115540,8.676881],[50.115751,8.676946],[50.115751,8.676946],[50.115815,8.676968],[50.115937,8.677050],[50.116079,8.677222],[50.116260,8.677512],[50.116356,8.677708],[50.116428,8.677895],[50.116499,8.678136],[50.116667,8.678788],[50.116750,8.678983],[50.116806,8.679063],[50.116909,8.679131],[50.117013,8.679136],[50.117013,8.679136],[50.117396,8.679153],[50.117586,8.679091],[50.117795,8.678990],[50.117835,8.678970],[50.118012,8.678876],[50.118298,8.678779],[50.118391,8.678714],[50.118930,8.678338],[50.119227,8.678124],[50.119517,8.677937],[50.119626,8.677853],[50.119723,8.677764],[50.119838,8.677620],[50.119935,8.677441],[50.120080,8.677028],[50.120214,8.676698],[50.120328,8.676473],[50.120470,8.676255],[50.120699,8.675929],[50.120706,8.675904],[50.120699,8.675929],[50.120803,8.675821],[50.120844,8.675779],[50.120997,8.675702],[50.121064,8.675674],[50.121222,8.675648],[50.121700,8.675672],[50.122190,8.675714],[50.122333,8.675722],[50.122848,8.675677],[50.122977,8.675657],[50.123160,8.675618],[50.123312,8.675572],[50.123475,8.675539],[50.123529,8.675528],[50.123676,8.675455],[50.124028,8.675281],[50.124563,8.675062],[50.125093,8.674850],[50.125718,8.674606],[50.125848,8.674516],[50.125977,8.674427],[50.126169,8.674245],[50.126578,8.673859],[50.126684,8.673758],[50.126718,8.673724],[50.126864,8.673581],[50.127067,8.673425],[50.127214,8.673323],[50.127579,8.673131],[50.127833,8.673009],[50.127977,8.672947],[50.128046,8.672918],[50.128040,8.672920],[50.127900,8.672635],[50.127809,8.672487],[50.127565,8.672162],[50.127338,8.671896],[50.127140,8.671665],[50.127089,8.671611],[50.127024,8.671544],[50.126944,8.671469],[50.126818,8.671364],[50.126648,8.671227],[50.126574,8.671166],[50.126221,8.670972],[50.125908,8.670809],[50.124843,8.670274],[50.124529,8.670120],[50.124405,8.670060],[50.124359,8.670049],[50.124212,8.670016],[50.123778,8.669919],[50.123616,8.669892],[50.123534,8.669879],[50.123470,8.669892],[50.123146,8.669977],[50.122987,8.670021],[50.122607,8.670127],[50.122158,8.670249],[50.121713,8.670368],[50.121441,8.670438],[50.121105,8.670520],[50.120821,8.670588],[50.120448,8.670666],[50.119860,8.670772],[50.119535,8.670820],[50.119141,8.670875],[50.118897,8.670909],[50.118677,8.670928],[50.117947,8.670979],[50.117632,8.671000],[50.117417,8.671015],[50.117293,8.671024],[50.117125,8.670966],[50.116934,8.670917],[50.116892,8.670907],[50.116723,8.670918],[50.116393,8.670915],[50.115995,8.670893],[50.115732,8.670875],[50.115685,8.670871],[50.115652,8.670869],[50.115618,8.670866],[50.115605,8.670866],[50.115601,8.670865],[50.115563,8.670805],[50.115449,8.670705],[50.115421,8.670825],[50.115418,8.670838],[50.115379,8.670824],[50.115226,8.670765],[50.115090,8.670706],[50.114853,8.670574],[50.114788,8.670536],[50.114725,8.670478],[50.114426,8.670135],[50.114296,8.669990],[50.114124,8.669746],[50.113819,8.669319],[50.113473,8.668801],[50.113193,8.668367],[50.112970,8.668048],[50.112288,8.667086],[50.111966,8.666643],[50.111800,8.666357],[50.111726,8.666201],[50.111582,8.665838],[50.111419,8.665427],[50.111127,8.664685],[50.110761,8.663747],[50.110663,8.663496],[50.110579,8.663252],[50.110214,8.662326],[50.109913,8.661528],[50.109910,8.661520],[50.109766,8.661026],[50.109735,8.660819],[50.109726,8.660686],[50.109735,8.660492],[50.109772,8.660247],[50.109810,8.660160],[50.110249,8.659162],[50.110397,8.658825],[50.110497,8.658639],[50.110783,8.658150],[50.111319,8.657235],[50.111842,8.656348],[50.112168,8.655795],[50.112421,8.655334],[50.112640,8.654948],[50.112741,8.654775],[50.112994,8.654336],[50.113224,8.653932],[50.113362,8.653726],[50.113586,8.653426],[50.113844,8.653148],[50.114067,8.652951],[50.114212,8.652871],[50.114486,8.652716],[50.114698,8.652621],[50.114977,8.652532],[50.115299,8.652486],[50.115401,8.652489],[50.115485,8.652492],[50.115604,8.652496],[50.115699,8.652505],[50.116039,8.652580],[50.116395,8.652735],[50.116591,8.652824],[50.116705,8.652871],[50.116738,8.652885],[50.116844,8.652931],[50.116988,8.652996],[50.117260,8.653117],[50.117538,8.653241],[50.117632,8.653269],[50.117966,8.653365],[50.118451,8.653513],[50.118728,8.653631],[50.119096,8.653797]];   // Start Ost — Börsenstraße
+const GATE_WEST=ROUTE_W[0], GATE_EAST=ROUTE_E[0];
+const GOAL=ROUTE_W[ROUTE_W.length-1];
+function haversine(a,b){const R=6371000,t=Math.PI/180;const dLat=(b[0]-a[0])*t,dLon=(b[1]-a[1])*t,la1=a[0]*t,la2=b[0]*t;
+  const h=Math.sin(dLat/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function buildRoute(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+haversine(pts[i-1],pts[i]));return {pts,cum,total:cum[cum.length-1]};}
+const GEO_W=buildRoute(ROUTE_W),GEO_E=buildRoute(ROUTE_E);
+function geoOf(r){return r.gate==='E'?GEO_E:GEO_W;}
+function posAt(geo,frac){frac=Math.max(0,Math.min(1,frac));const d=frac*geo.total,c=geo.cum,p=geo.pts;
+  if(d<=0)return p[0];if(d>=geo.total)return p[p.length-1];
+  let lo=0,hi=c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;(c[m]<=d)?lo=m:hi=m;}
+  const seg=c[hi]-c[lo]||1,r=(d-c[lo])/seg;return [p[lo][0]+(p[hi][0]-p[lo][0])*r,p[lo][1]+(p[hi][1]-p[lo][1])*r];}
+const xy=ll=>[ll[1],ll[0]];
+const PALETTE=['#ff5a36','#ffb02e','#18c2a8','#22a7ff','#8a7dff','#ff5db1','#9bd400','#ffd23f','#4f7bff','#ff7a18','#2ee6c0','#c08bff'];
+
+/* ============================================================
+   SHARE STATE — data lives in the URL hash (#d=<lz-string>)
+   ============================================================ */
+let companyId='', companyName='', companyCity='', gatesStr='';
+let SHARED=null;
+(function decodeHash(){
+  const h=location.hash.replace(/^#/,''); if(!h)return;
+  const enc=new URLSearchParams(h).get('d'); if(!enc||!window.LZString)return;
+  try{
+    const o=JSON.parse(LZString.decompressFromEncodedURIComponent(enc));
+    SHARED={ company:o.c||'Team', city:o.y||'', runners:(o.r||[]).map(a=>({name:a[0],fin:a[1]})) };
+    gatesStr=o.g||''; companyId=o.i||''; companyName=SHARED.company; companyCity=SHARED.city;
+  }catch(e){ console.warn('bad share hash',e); }
+})();
+const VIEW=!!SHARED;
+if(VIEW) document.body.classList.add('view');
+
+/* ============================================================
+   MAP — MapLibre GL + VersaTiles "colorful" vector style
+   ============================================================ */
+let map;
+function ready(){
+  map=new maplibregl.Map({container:'map',style:'https://tiles.versatiles.org/assets/styles/colorful/style.json',
+    center:[8.6628,50.1188],zoom:12.7,bearing:-45,attributionControl:false});
+  map.addControl(new maplibregl.NavigationControl({showCompass:true,visualizePitch:false}),'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
+  map.on('load',onMapLoad);
+}
+function lineFeature(pts){return {type:'Feature',geometry:{type:'LineString',coordinates:pts.map(xy)}};}
+function mkBadge(ll,html,cls){const e=document.createElement('div');e.className='mk '+cls;e.innerHTML=html;
+  const m=new maplibregl.Marker({element:e,anchor:'center'}).setLngLat(xy(ll)).addTo(map);
+  e.style.setProperty('z-index','5','important'); return m;}
+function fitRoute(){
+  if(!map) return;
+  const all=ROUTE_W.concat(ROUTE_E),lats=all.map(p=>p[0]),lngs=all.map(p=>p[1]);
+  const b=[[Math.min(...lngs),Math.min(...lats)],[Math.max(...lngs),Math.max(...lats)]];
+  if(window.matchMedia('(max-width:640px)').matches){
+    const H=window.innerHeight;
+    // reserve stats + 25vh list up top, push the track up, use near-full width
+    const pad={top:Math.round(74 + H*0.25 + 12), bottom:Math.round(H*0.20), left:10, right:10};
+    map.fitBounds(b,{padding:pad,bearing:-45,duration:0});
+    map.setZoom(map.getZoom()+0.4);                 // ~tighter, closer view on phones
+  } else {
+    map.fitBounds(b,{padding:{top:120,bottom:160,left:330,right:60},bearing:-45,duration:0});
+    map.setZoom(map.getZoom()+0.7)
+  }
+}
+let _rz; window.addEventListener('resize',()=>{clearTimeout(_rz);_rz=setTimeout(()=>{if(map){map.resize();fitRoute();}},150);});
+function onMapLoad(){
+  map.addSource('routeW',{type:'geojson',data:lineFeature(ROUTE_W)});
+  map.addSource('routeE',{type:'geojson',data:lineFeature(ROUTE_E)});
+  const lj={'line-join':'round','line-cap':'round'};
+  map.addLayer({id:'caseW',type:'line',source:'routeW',layout:lj,paint:{'line-color':'#0b1f38','line-width':8,'line-opacity':.30}});
+  map.addLayer({id:'caseE',type:'line',source:'routeE',layout:lj,paint:{'line-color':'#0b1f38','line-width':8,'line-opacity':.30}});
+  map.addLayer({id:'lineW',type:'line',source:'routeW',layout:lj,paint:{'line-color':'#1f4fb0','line-width':4.5,'line-opacity':.95}});
+  map.addLayer({id:'lineE',type:'line',source:'routeE',layout:lj,paint:{'line-color':'#1f4fb0','line-width':4.5,'line-opacity':.95}});
+  mkBadge(GATE_WEST,'⚑ Start West','gate'); mkBadge(GATE_EAST,'⚑ Start Ost','gate'); mkBadge(GOAL,'★ Goal','fin');
+  fitRoute();
+  if(SHARED){ setRunners(SHARED); setPlay(true); }   // shared link → run, once the map is ready
+}
+
+/* ============================================================
+   RUNNERS
+   ============================================================ */
+let runners=[];
+const board=document.getElementById('board'), setupList=document.getElementById('wsetupList');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function makeMarker(r){
+  const wrap=document.createElement('div');
+  wrap.innerHTML=`<div class="runner" style="--c:${r.color}"><div class="dot"></div><div class="nm">${esc(r.name)}</div></div>`;
+  const inner=wrap.firstElementChild;
+  r.marker=new maplibregl.Marker({element:wrap,anchor:'center'}).setLngLat(xy(posAt(geoOf(r),0))).addTo(map);
+  wrap.style.setProperty('z-index','1','important');     // dots stay beneath the map labels
+  r.el=inner; r.nameEl=inner.querySelector('.nm');
+  inner.addEventListener('mouseenter',()=>inner.classList.add('show'));
+  inner.addEventListener('mouseleave',()=>{if(labelMode!=='all'&&!r.forceLabel)inner.classList.remove('show');});
+}
+function setRunners(meta){
+  runners.forEach(r=>r.marker&&r.marker.remove());
+  companyName=meta.company; companyCity=meta.city||'';
+  runners=meta.runners.map((r,i)=>({name:r.name,fin:r.fin,id:i,color:PALETTE[i%PALETTE.length],
+    gate:(gatesStr[i]&&gatesStr[i].toUpperCase()==='E')?'E':(gatesStr[i]?'W':(i%2?'E':'W')),
+    dist:0,done:false,el:null,nameEl:null,forceLabel:false}));
+  runners.forEach(makeMarker);
+  maxFin=Math.max(60,...runners.map(r=>r.fin));
+  document.getElementById('tmax').textContent=fmt(maxFin);
+  document.getElementById('sideMeta').textContent=runners.length+' runners';
+  document.getElementById('subtitle').textContent=`${companyName}${companyCity?' · '+companyCity:''} · 5.6 km · ${runners.length} finishers`;
+  labelMode='all';
+  document.querySelectorAll('#labels button').forEach(b=>b.classList.toggle('on',b.dataset.l===labelMode));
+  renderSetup(); reset();
+}
+function renderSetup(){
+  setupList.innerHTML=runners.map(r=>`<div class="srow" data-id="${r.id}">
+    <span class="sw" style="background:${r.color}"></span>
+    <span class="snm">${esc(r.name)}</span>
+    <span><span class="tt">${fmt(r.fin)}</span><span class="gate"><button data-g="W" class="${r.gate==='W'?'on':''}">West</button><button data-g="E" class="${r.gate==='E'?'on':''}">Ost</button></span></span>
+  </div>`).join('');
+  setupList.querySelectorAll('.srow').forEach(row=>{
+    const r=runners[+row.dataset.id];
+    row.querySelectorAll('.gate button').forEach(b=>b.onclick=()=>{
+      r.gate=b.dataset.g; row.querySelectorAll('.gate button').forEach(x=>x.classList.toggle('on',x===b));
+      r.marker.setLngLat(xy(posAt(geoOf(r),Math.min(1,elapsed/r.fin)))); hideShare();
+    });
+  });
+}
+
+/* ============================================================
+   ANIMATION
+   ============================================================ */
+let elapsed=0,maxFin=60,playing=false,speed=80,last=0,labelMode='all';
+const clockEl=document.getElementById('clock'),finEl=document.getElementById('finished'),scrub=document.getElementById('scrub'),tcur=document.getElementById('tcur'),teamEl=document.getElementById('teamkm');
+const RACE_KM=5.6;
+const fmt=s=>{s=Math.max(0,Math.round(s));const m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+function update(force){
+  let done=0, teamKm=0;
+  for(const r of runners){const g=geoOf(r),frac=r.fin>0?elapsed/r.fin:1, fc=Math.min(1,frac);
+    r.dist=fc*g.total;r.done=frac>=1;if(r.done)done++; teamKm+=fc*RACE_KM;
+    r.marker.setLngLat(xy(posAt(g,frac)));if(r.el){r.el.classList.toggle('fin',r.done);r.el.classList.toggle('gone',r.done);}}
+  teamEl.textContent=teamKm.toFixed(1).replace('.',',');
+  clockEl.textContent=fmt(elapsed);finEl.textContent=`${done} of ${runners.length} finished`;
+  tcur.textContent=fmt(elapsed);scrub.value=Math.round(elapsed/maxFin*1000);applyLabels();drawBoard(force);
+}
+let boardTick=0, finishedIds=new Set();
+function drawBoard(force){
+  if(!force && performance.now()-boardTick<160)return;boardTick=performance.now();
+  const fin=runners.filter(r=>r.done).sort((a,b)=>a.fin-b.fin||a.id-b.id);
+  document.getElementById('sideMeta').textContent=`${fin.length} / ${runners.length}`;
+  if(!fin.length){ board.innerHTML='<div class="empty">No finishers yet —<br>runners are on the course.</div>'; return; }
+  board.innerHTML=fin.map((r,i)=>{const lead=i<3?` lead${i+1}`:'';const isNew=!finishedIds.has(r.id);
+    return `<div class="row done${lead}${isNew?' new':''}"><div class="pos">${i+1}</div>
+      <div class="nm"><span class="tag" style="background:${r.color}"></span>${esc(r.name)}</div>
+      <div class="tm">${fmt(r.fin)}</div></div>`;}).join('');
+  fin.forEach(r=>finishedIds.add(r.id));
+}
+function applyLabels(){
+  if(labelMode==='all'){runners.forEach(r=>{r.forceLabel=true;r.el&&r.el.classList.add('show');});return;}
+  if(labelMode==='none'){runners.forEach(r=>{r.forceLabel=false;r.el&&r.el.classList.remove('show');});return;}
+  const set=new Set([...runners].sort((a,b)=>b.dist-a.dist).slice(0,12).map(r=>r.id));
+  runners.forEach(r=>{r.forceLabel=set.has(r.id);if(r.el)r.el.classList.toggle('show',r.forceLabel);});
+}
+function frame(t){if(playing){if(!last)last=t;elapsed+=(t-last)/1000*speed;last=t;
+  if(elapsed>=maxFin){elapsed=maxFin;playing=false;setPlay(false);update(true);}else update();}requestAnimationFrame(frame);}
+function setPlay(p){playing=p;last=0;document.getElementById('play').textContent=p?'❚❚':'▶';}
+function reset(){elapsed=0;setPlay(false);finishedIds.clear();update(true);}
+document.getElementById('play').onclick=()=>{if(!runners.length)return;if(elapsed>=maxFin)elapsed=0;setPlay(!playing);};
+document.getElementById('restart').onclick=reset;
+document.getElementById('spd').oninput=e=>{speed=+e.target.value;document.getElementById('spdv').textContent='×'+speed;};
+scrub.oninput=e=>{elapsed=(+e.target.value/1000)*maxFin;setPlay(false);update(true);};
+document.querySelectorAll('#labels button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#labels button').forEach(x=>x.classList.remove('on'));b.classList.add('on');labelMode=b.dataset.l;applyLabels();});
+
+/* ============================================================
+   DATA SOURCE — manual paste (CORS blocks auto-fetch)
+   ============================================================ */
+function apiURL(id){return `https://results2.p.scoring-engine.com/v2/company_individual/6/${id}`+
+  `?isVirtual=false&eventIds=268&controls.itemsPerPage=200&controls.page=1&controls.sortColumn=best_finish_time&controls.sortDirection=ASC`;}
+function parseResults(j,id){
+  const arr=((j&&j.companyIndividualResults)||(Array.isArray(j)?j:[])).filter(r=>r&&r.bestFinishTime>0);
+  if(!arr.length)throw new Error('no finishers');
+  return {company:arr[0].companyName||('Company '+id),city:arr[0].cityName||'',runners:arr.map(r=>({name:r.displayName,fin:r.bestFinishTime}))};
+}
+// tolerant paste: ignores whitespace, code fences, HTML wrappers, and the
+// common case where the page was copied twice ({...}{...}); takes the first
+// complete top-level JSON value.
+function firstJSON(s){
+  const start=s.search(/[\{\[]/); if(start<0) return null;
+  let depth=0,inStr=false,esc=false;
+  for(let i=start;i<s.length;i++){const ch=s[i];
+    if(inStr){ if(esc)esc=false; else if(ch==='\\')esc=true; else if(ch==='"')inStr=false; continue; }
+    if(ch==='"'){inStr=true;continue;}
+    if(ch==='{'||ch==='[')depth++;
+    else if(ch==='}'||ch===']'){depth--; if(depth===0)return s.slice(start,i+1);}
+  }
+  return null;
+}
+function parsePasted(txt){
+  txt=txt.replace(/```(?:json)?/gi,'').trim();
+  try{ return JSON.parse(txt); }
+  catch(e){ const frag=firstJSON(txt); if(frag) return JSON.parse(frag); throw e; }
+}
+
+/* ============================================================
+   WIZARD
+   ============================================================ */
+const wiz=document.getElementById('wiz');
+const $=id=>document.getElementById(id);
+function showStep(n){wiz.querySelectorAll('.wstep').forEach(s=>s.hidden=(+s.dataset.step!==n));}
+function openWizard(n){wiz.classList.add('on');showStep(n||1);}
+function closeWizard(){wiz.classList.remove('on');}
+
+$('wnext').onclick=()=>{
+  const v=$('wcid').value.trim();
+  if(!/^\d+$/.test(v)){ $('wcid').focus(); $('wcid').style.borderColor='#ff7a18'; return; }
+  companyId=v; gatesStr='';
+  $('jsonLink').href=apiURL(v); $('wcname').textContent='company '+v; showStep(2); $('pasteMsg').textContent='';
+};
+$('wcid').addEventListener('keydown',e=>{if(e.key==='Enter')$('wnext').click();});
+$('wback').onclick=()=>showStep(1);
+$('useJson').onclick=()=>{
+  const txt=$('jsonIn').value.trim(); $('pasteMsg').textContent='';
+  if(!txt){ $('pasteMsg').textContent='Paste the results first.'; return; }
+  let meta;
+  try{ meta=parseResults(parsePasted(txt),companyId); }
+  catch(e){ console.warn(e); $('pasteMsg').textContent='Something went wrong reading that — copy the whole page from the link and try again.'; return; }
+  setRunners(meta);
+  $('wcount').textContent=runners.length; $('wcname2').textContent=companyName;
+  hideShare(); showStep(3);
+};
+$('wback2').onclick=()=>showStep(2);
+$('wcreate').onclick=()=>{ $('shareUrl').value=buildShare(); $('wshareWrap').hidden=false; };
+$('wwatch').onclick=()=>{ closeWizard(); reset(); setPlay(true); };
+$('copyShare').onclick=async()=>{const i=$('shareUrl');i.select();try{await navigator.clipboard.writeText(i.value);flash('copyShare','Copied ✓');}catch(e){flash('copyShare','Select & copy');}};
+$('reopen').onclick=()=>openWizard(runners.length?3:1);
+function hideShare(){const w=$('wshareWrap');if(w)w.hidden=true;}
+function flash(id,t){const b=$(id),o=b.textContent;b.textContent=t;setTimeout(()=>b.textContent=o,1300);}
+
+function buildShare(){
+  let base='';try{const u=new URL(location.href);base=u.origin+u.pathname;}catch(e){}
+  const o={c:companyName,y:companyCity,i:companyId,r:runners.map(r=>[r.name,r.fin]),g:runners.map(r=>r.gate).join('')};
+  return base+'#d='+LZString.compressToEncodedURIComponent(JSON.stringify(o));
+}
+
+/* ============================================================
+   BOOT — the wizard is pure UI, so show it immediately on an
+   empty link; the map loads independently behind it.
+   ============================================================ */
+function ensureMapLibre(cb){
+  if(window.maplibregl)return cb();
+  const css=document.createElement('link');css.rel='stylesheet';css.href='https://tiles.versatiles.org/assets/lib/maplibre-gl/maplibre-gl.css';document.head.appendChild(css);
+  const s=document.createElement('script');s.src='https://tiles.versatiles.org/assets/lib/maplibre-gl/maplibre-gl.js';
+  s.onload=()=>cb();s.onerror=()=>{document.getElementById('status').textContent='Map library failed to load';};
+  document.head.appendChild(s);
+}
+requestAnimationFrame(frame);     // start the clock loop (idle until there are runners)
+if(!VIEW) openWizard(1);          // empty link → wizard up front, no waiting on the map
+/* collapsible finishers panel (tap header; collapsed by default on phones) */
+(function(){const sd=document.getElementById('side');const hh=sd&&sd.querySelector('h3');
+  if(!hh)return; hh.addEventListener('click',()=>sd.classList.toggle('collapsed'));
+})();
+ensureMapLibre(ready);            // build the map (adds route + any shared data on load)
+</script>
+</body>
+</html>
